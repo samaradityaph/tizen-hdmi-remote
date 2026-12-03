@@ -1,26 +1,64 @@
 <!doctype html><meta charset=utf-8><body style="margin:0;background:transparent;color:#0f0;font:22px monospace">
 <pre id=log style="display:none;margin:10px;background:#000a;padding:8px;width:900px"></pre>
+<div id=pick style="display:none;position:absolute;left:60px;top:60px;background:#000d;color:#fff;font:32px sans-serif;padding:20px 30px;border-radius:12px;white-space:pre"></div>
 <script src="config.js"></script>
 <script>
-var C = window.CFG || {}, L = document.getElementById('log');
+var C = window.CFG || {}, L = document.getElementById('log'), PK = document.getElementById('pick');
 function Q(p) { return C.server + '/' + p + '&k=' + encodeURIComponent(C.token || ''); }
 function log(s, err) { if (!err && !C.debug) return; L.textContent += s + '\n'; L.style.display = 'block'; try { fetch(Q('log?x=1'), { method: 'POST', body: s }); } catch (e) {} }
-try { tizen.tvinputdevice.registerKeyBatch(['MediaPlay','MediaPause','MediaPlayPause','MediaFastForward','MediaRewind','MediaStop','ChannelUp','ChannelDown','ColorF0Red','ColorF1Green','ColorF2Yellow','ColorF3Blue','0','1','2','3','4','5','6','7','8','9']); } catch (e) { log('registerKeyBatch: ' + e.message, 1); }
+// ChannelList = pressing the channel rocker in; registering it stops the TV opening its channel app.
+try { tizen.tvinputdevice.registerKeyBatch(['ChannelList','MediaPlay','MediaPause','MediaPlayPause','MediaFastForward','MediaRewind','MediaStop','ChannelUp','ChannelDown','ColorF0Red','ColorF1Green','ColorF2Yellow','ColorF3Blue','0','1','2','3','4','5','6','7','8','9']); } catch (e) { log('registerKeyBatch: ' + e.message, 1); }
+
+var srcs = [], cur = -1, pick = null;
+function loadSources(cb) {
+  tizen.systeminfo.getPropertyValue('VIDEOSOURCE', function (v) {
+    srcs = ((v && v.connected) || []).filter(function (x) { return x.type === 'HDMI'; });
+    cb();
+  }, function (e) { log('VIDEOSOURCE: ' + e.message, 1); });
+}
+function apply(i) {
+  tizen.tvwindow.setSource(srcs[i], function () {
+    cur = i; try { localStorage.hdmi = srcs[i].number; } catch (e) {}
+    tizen.tvwindow.show(function () { log('shown HDMI ' + srcs[i].number); }, function (e) { log('show: ' + e.message, 1); }, ['0px', '0px', '1920px', '1080px'], 'MAIN');
+  }, function (e) { log('setSource: ' + e.message, 1); }, 'MAIN');
+}
+function draw() {
+  PK.textContent = 'HDMI source\n' + srcs.map(function (s, i) { return (i === pick ? '> ' : '  ') + 'HDMI ' + s.number + (i === cur ? '  (current)' : ''); }).join('\n') + '\n\nUp/Down, OK to select, Back to close';
+  PK.style.display = 'block';
+}
+function closePick() { pick = null; PK.style.display = 'none'; }
+
 var down = {};
 function K(e, t) {
-  if (e.keyCode === 10009) { try { tizen.application.getCurrentApplication().exit(); } catch (x) {} return; } // Back exits
-  if (t === 'd') { if (down[e.keyCode]) return; down[e.keyCode] = 1; } else delete down[e.keyCode];
-  e.preventDefault(); fetch(Q('key?c=' + e.keyCode + '&t=' + t));
+  var c = e.keyCode;
+  if (pick !== null) { // picker open: keys drive the menu, nothing goes to the PC
+    e.preventDefault();
+    if (t !== 'd') return;
+    if (c === 38) pick = (pick + srcs.length - 1) % srcs.length;
+    else if (c === 40) pick = (pick + 1) % srcs.length;
+    else if (c === 13) { var i = pick; closePick(); apply(i); return; }
+    else if (c === 10009 || c === 10073) { closePick(); return; }
+    draw(); return;
+  }
+  if (c === 10073) { // channel rocker pressed in: open the source picker
+    e.preventDefault();
+    if (t === 'd') loadSources(function () { if (!srcs.length) return log('No connected HDMI source', 1); pick = Math.max(cur, 0); draw(); });
+    return;
+  }
+  if (c === 10009) { try { tizen.application.getCurrentApplication().exit(); } catch (x) {} return; } // Back exits
+  if (t === 'd') { if (down[c]) return; down[c] = 1; } else delete down[c];
+  e.preventDefault(); fetch(Q('key?c=' + c + '&t=' + t));
 }
 document.addEventListener('keydown', function (e) { K(e, 'd'); });
 document.addEventListener('keyup', function (e) { K(e, 'u'); });
+
 try {
-  tizen.systeminfo.getPropertyValue('VIDEOSOURCE', function (v) {
-    var l = ((v && v.connected) || []).filter(function (x) { return x.type === 'HDMI' && (!C.hdmi || x.number == C.hdmi); });
-    if (!l.length) return log('No connected HDMI source' + (C.hdmi ? ' #' + C.hdmi : ''), 1);
-    tizen.tvwindow.setSource(l[0], function () {
-      tizen.tvwindow.show(function () { log('shown'); }, function (e) { log('show: ' + e.message, 1); }, ['0px', '0px', '1920px', '1080px'], 'MAIN');
-    }, function (e) { log('setSource: ' + e.message, 1); }, 'MAIN');
-  }, function (e) { log('VIDEOSOURCE: ' + e.message, 1); });
+  loadSources(function () {
+    if (!srcs.length) return log('No connected HDMI source', 1);
+    var want = 0; try { want = +localStorage.hdmi || 0; } catch (e) {}
+    want = want || C.hdmi || 0;
+    var i = 0; srcs.forEach(function (s, n) { if (s.number == want) i = n; });
+    apply(i);
+  });
 } catch (e) { log('tvwindow: ' + e.message, 1); }
 </script>
