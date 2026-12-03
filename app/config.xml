@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://example.com/HdmiRemote" version="1.0.0" viewmodes="fullscreen">
+    <access origin="*"></access>
+    <tizen:application id="HdmiRemote.App" package="HdmiRemote" required_version="5.5"/>
+    <content src="index.html"/>
+    <name>HDMI Remote</name>
+    <icon src="icon.png"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.window"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://tizen.org/privilege/systeminfo"/>
+    <tizen:setting screen-orientation="landscape" background-support="disable" hwkey-event="enable"/>
+</widget>

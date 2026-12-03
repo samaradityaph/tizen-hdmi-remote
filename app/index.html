@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><body style="margin:0;background:transparent;color:#0f0;font:22px monospace">
+<pre id=log style="display:none;margin:10px;background:#000a;padding:8px;width:900px"></pre>
+<script src="config.js"></script>
+<script>
+var C = window.CFG || {}, L = document.getElementById('log');
+function Q(p) { return C.server + '/' + p + '&k=' + encodeURIComponent(C.token || ''); }
+function log(s, err) { if (!err && !C.debug) return; L.textContent += s + '\n'; L.style.display = 'block'; try { fetch(Q('log?x=1'), { method: 'POST', body: s }); } catch (e) {} }
+try { tizen.tvinputdevice.registerKeyBatch(['MediaPlay','MediaPause','MediaPlayPause','MediaFastForward','MediaRewind','MediaStop','ChannelUp','ChannelDown','ColorF0Red','ColorF1Green','ColorF2Yellow','ColorF3Blue','0','1','2','3','4','5','6','7','8','9']); } catch (e) { log('registerKeyBatch: ' + e.message, 1); }
+var down = {};
+function K(e, t) {
+  if (e.keyCode === 10009) { try { tizen.application.getCurrentApplication().exit(); } catch (x) {} return; } // Back exits
+  if (t === 'd') { if (down[e.keyCode]) return; down[e.keyCode] = 1; } else delete down[e.keyCode];
+  e.preventDefault(); fetch(Q('key?c=' + e.keyCode + '&t=' + t));
+}
+document.addEventListener('keydown', function (e) { K(e, 'd'); });
+document.addEventListener('keyup', function (e) { K(e, 'u'); });
+try {
+  tizen.systeminfo.getPropertyValue('VIDEOSOURCE', function (v) {
+    var l = ((v && v.connected) || []).filter(function (x) { return x.type === 'HDMI' && (!C.hdmi || x.number == C.hdmi); });
+    if (!l.length) return log('No connected HDMI source' + (C.hdmi ? ' #' + C.hdmi : ''), 1);
+    tizen.tvwindow.setSource(l[0], function () {
+      tizen.tvwindow.show(function () { log('shown'); }, function (e) { log('show: ' + e.message, 1); }, ['0px', '0px', '1920px', '1080px'], 'MAIN');
+    }, function (e) { log('setSource: ' + e.message, 1); }, 'MAIN');
+  }, function (e) { log('VIDEOSOURCE: ' + e.message, 1); });
+} catch (e) { log('tvwindow: ' + e.message, 1); }
+</script>
