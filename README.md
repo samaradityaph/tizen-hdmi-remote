@@ -26,6 +26,10 @@ Open `http://localhost:8766/` on the PC: it lists the TV key codes of recent rem
 
 A string is held while the remote key is held. `{press, double}` fires on a single or double press. Key names: A-Z, 0-9, F1-F12, Space, Enter, Escape, Tab, Backspace, Delete, arrows, PageUp/PageDown, Home, End, with `Shift+`, `Ctrl+`, `Alt+`.
 
+## HDMI source
+
+Hold Play/Pause for 0.7 s to open the HDMI source picker (Up/Down, OK, Back to close). The choice is remembered. Tap behaves as mapped in the keymap.
+
 ## Notes and limits
 
 - The app must be in the foreground; Tizen gives background apps no key events. Back exits the app.

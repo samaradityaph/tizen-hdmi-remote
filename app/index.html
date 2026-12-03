@@ -43,10 +43,10 @@ function K(e, t) {
     else if (c === 10009 || c === 10073) { closePick(); return; }
     draw(); return;
   }
-  if (c === 13) { // OK: tap = normal key, hold 0.7s = source picker (the TV handles the channel rocker's press-in itself)
+  if (c === 10252 || c === 415 || c === 19) { // Play/Pause: tap = normal key, hold 0.7s = source picker (OK stays free for hold-to-fast-forward)
     e.preventDefault();
-    if (t === 'd') { if (down[13]) return; down[13] = 1; holdT = setTimeout(function () { holdT = 0; openPick(); }, 700); }
-    else { delete down[13]; if (holdT) { clearTimeout(holdT); holdT = 0; fetch(Q('key?c=13&t=d')); setTimeout(function () { fetch(Q('key?c=13&t=u')); }, 60); } }
+    if (t === 'd') { if (down[c]) return; down[c] = 1; holdT = setTimeout(function () { holdT = 0; openPick(); }, 700); }
+    else { delete down[c]; if (holdT) { clearTimeout(holdT); holdT = 0; fetch(Q('key?c=' + c + '&t=d')); setTimeout(function () { fetch(Q('key?c=' + c + '&t=u')); }, 60); } }
     return;
   }
   if (c === 10009) { try { tizen.application.getCurrentApplication().exit(); } catch (x) {} return; } // Back exits
