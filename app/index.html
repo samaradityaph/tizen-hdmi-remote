@@ -6,7 +6,7 @@
 var C = window.CFG || {}, L = document.getElementById('log'), PK = document.getElementById('pick');
 function Q(p) { return C.server + '/' + p + '&k=' + encodeURIComponent(C.token || ''); }
 function log(s, err) { if (!err && !C.debug) return; L.textContent += s + '\n'; L.style.display = 'block'; try { fetch(Q('log?x=1'), { method: 'POST', body: s }); } catch (e) {} }
-// ChannelList = pressing the channel rocker in; registering it stops the TV opening its channel app.
+// ChannelList = channel rocker press-in; the TV handles it itself even when registered.
 try { tizen.tvinputdevice.registerKeyBatch(['ChannelList','MediaPlay','MediaPause','MediaPlayPause','MediaFastForward','MediaRewind','MediaStop','ChannelUp','ChannelDown','ColorF0Red','ColorF1Green','ColorF2Yellow','ColorF3Blue','0','1','2','3','4','5','6','7','8','9']); } catch (e) { log('registerKeyBatch: ' + e.message, 1); }
 
 var srcs = [], cur = -1, pick = null;
@@ -28,21 +28,25 @@ function draw() {
 }
 function closePick() { pick = null; PK.style.display = 'none'; }
 
-var down = {};
+try { if (C.debug) log('supported: ' + tizen.tvinputdevice.getSupportedKeys().filter(function (k) { return /Channel|Guide|Source|Info|Menu|Extra/i.test(k.name); }).map(function (k) { return k.name + '=' + k.code; }).join(' ')); } catch (e) {}
+var down = {}, holdT = 0;
+function openPick() { loadSources(function () { if (!srcs.length) return log('No connected HDMI source', 1); pick = Math.max(cur, 0); draw(); }); }
 function K(e, t) {
   var c = e.keyCode;
+  log('key ' + c + ' ' + t);
   if (pick !== null) { // picker open: keys drive the menu, nothing goes to the PC
     e.preventDefault();
-    if (t !== 'd') return;
+    if (t !== 'd') { delete down[c]; return; }
     if (c === 38) pick = (pick + srcs.length - 1) % srcs.length;
     else if (c === 40) pick = (pick + 1) % srcs.length;
     else if (c === 13) { var i = pick; closePick(); apply(i); return; }
     else if (c === 10009 || c === 10073) { closePick(); return; }
     draw(); return;
   }
-  if (c === 10073) { // channel rocker pressed in: open the source picker
+  if (c === 13) { // OK: tap = normal key, hold 0.7s = source picker (the TV handles the channel rocker's press-in itself)
     e.preventDefault();
-    if (t === 'd') loadSources(function () { if (!srcs.length) return log('No connected HDMI source', 1); pick = Math.max(cur, 0); draw(); });
+    if (t === 'd') { if (down[13]) return; down[13] = 1; holdT = setTimeout(function () { holdT = 0; openPick(); }, 700); }
+    else { delete down[13]; if (holdT) { clearTimeout(holdT); holdT = 0; fetch(Q('key?c=13&t=d')); setTimeout(function () { fetch(Q('key?c=13&t=u')); }, 60); } }
     return;
   }
   if (c === 10009) { try { tizen.application.getCurrentApplication().exit(); } catch (x) {} return; } // Back exits
